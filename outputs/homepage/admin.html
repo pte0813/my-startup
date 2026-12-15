@@ -80,6 +80,7 @@
       <button role="tab" data-tab="trips" aria-selected="false">모임</button>
       <button role="tab" data-tab="gamify" aria-selected="false" id="tab-gamify">게이미피케이션</button>
       <button role="tab" data-tab="reports" aria-selected="false">신고 센터 <span class="pill bad" id="rp-count" hidden></span></button>
+      <button role="tab" data-tab="emergency" aria-selected="false">긴급 도움 <span class="pill bad" id="em-count" hidden></span></button>
       <button role="tab" data-tab="logs" aria-selected="false" id="tab-logs" hidden>작업 로그</button>
     </nav>
   </header>
@@ -137,6 +138,12 @@
       <div id="r-list"></div>
     </section>
 
+    <section id="p-emergency" class="panel" hidden>
+      <div class="bar"><select id="em-status" aria-label="처리 상태"><option value="">진행 중(접수·처리 중)</option><option value="resolved">처리 완료</option></select></div>
+      <p class="muted">회원이 여행 중 보낸 긴급 도움 요청이에요. 비상 연락처는 이 화면에서만 보이고, 열람할 때마다 작업 로그에 남아요. 생명이 위험한 상황이면 먼저 현지 긴급 번호로 연락하도록 안내해 주세요.</p>
+      <div id="em-list"></div>
+    </section>
+
     <section id="p-logs" class="panel" hidden>
       <div class="tw"><table><thead><tr><th>시각</th><th>작업자</th><th>작업</th><th>대상</th><th>내용</th></tr></thead><tbody id="l-body"></tbody></table></div>
     </section>
@@ -183,7 +190,7 @@
         return { status: res.status, body };
       } catch (e) { return { status: 0, body: null }; }
     }
-    const errText = (r) => ({ forbidden: '권한이 없어요.', cannot_target_self: '자기 자신에게는 쓸 수 없어요.', reason_required: '사유를 입력해 주세요.', already_handled: '이미 처리된 신고예요.', sanction_not_applicable: '이 신고에는 적용할 수 없는 조치예요.', last_super_admin: '마지막 최고 관리자는 바꿀 수 없어요.', no_such_user: '회원을 찾을 수 없어요.' })[r.body && r.body.error] || (r.status === 0 || r.status === 404 || r.status === 503 ? '서버 기능을 사용할 수 없어요.' : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    const errText = (r) => ({ forbidden: '권한이 없어요.', already_cancelled: '이미 취소된 신청이에요.', no_pending_refund: '환불 대기 중인 건이 아니에요.', no_such_alert: '요청을 찾을 수 없어요.', cannot_target_self: '자기 자신에게는 쓸 수 없어요.', reason_required: '사유를 입력해 주세요.', already_handled: '이미 처리된 신고예요.', sanction_not_applicable: '이 신고에는 적용할 수 없는 조치예요.', last_super_admin: '마지막 최고 관리자는 바꿀 수 없어요.', no_such_user: '회원을 찾을 수 없어요.' })[r.body && r.body.error] || (r.status === 0 || r.status === 404 || r.status === 503 ? '서버 기능을 사용할 수 없어요.' : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
     const flash = (el, text, kind) => { el.textContent = text; el.className = 'msg ' + (kind || ''); };
 
     // 사유 입력 창: { title, desc, required, sanctions:[[값,이름]] } → { text, sanction } 또는 null
@@ -235,6 +242,8 @@
       const s = r.body, t = s.totals;
       const card = (v, label) => `<div class="stat"><b>${esc(v)}</b><span>${esc(label)}</span></div>`;
       $('stats').innerHTML = card(t.members, `가입자 (최근 7일 +${t.new_members_7d})`) + card(t.dau_today, '오늘 활동 회원(DAU)') + card(`${t.trips_public} / ${t.trips}`, '공개 모임 / 전체 모임') + card(t.applications, `참여 신청 (참여 회원 ${t.participants}명)`) + card(s.rejoin.rate + '%', `재참여율 (${s.rejoin.rejoined}/${s.rejoin.participants}명)`);
+      const ops = s.ops || {};
+      $('stats').innerHTML += card(ops.sos_open || 0, '진행 중 긴급 요청') + card(ops.refund_pending || 0, '환불 대기');
       $('charts').innerHTML = [
         ['일별 가입자 (30일)', chart('bar', s.series.signups, '#FF6B5B')],
         ['일별 활동 회원 DAU (30일)', chart('line', s.series.dau, '#1F3A5F')],
@@ -386,10 +395,40 @@
       const box = $('t-detail'); box.hidden = false; box.innerHTML = '<p class="muted">불러오는 중…</p>';
       const r = await api('trips.applicants', { id });
       if (r.status !== 200) { box.innerHTML = `<p class="msg err">${esc(errText(r))}</p>`; return; }
+      const sm = r.body.summary || {}, AGE = { '20-24': '20–24', '25-29': '25–29', '30-34': '30–34', '35-39': '35–39', '40+': '40+' }, GEN = { female: '여성', male: '남성', other: '기타' };
+      const dist = (o, map) => Object.keys(o || {}).map((k) => `${map[k] || k} ${o[k]}`).join(' · ') || '-';
+      const won = (n) => Number(n || 0).toLocaleString() + '원';
+      const stLabel = { applied: '신청', paid: '결제 완료', cancelled: '취소' };
       box.innerHTML = `<div class="row" style="justify-content:space-between"><h3>${esc(title)} · 참가자 ${r.body.applicants.length}명</h3><div class="row"><button class="btn small" data-att-all="${esc(id)}" data-title="${esc(title)}">대기 중인 참가자 전원 출석 처리</button><button class="btn ghost small" data-close-detail>닫기</button></div></div>
-        <p class="muted">출석은 +3점, 노쇼는 −20점으로 신뢰 점수에 바로 반영돼요. 노쇼로 기록된 참가자에게는 알림이 가요.</p>
-        <div class="tw"><table><thead><tr><th>이름</th><th>이메일</th><th>신청 상태</th><th>출석</th></tr></thead><tbody>${r.body.applicants.map((a) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${esc(a.status)}</td><td><div class="row">${['attended', 'no_show', 'pending'].map((v) => `<button class="btn ${a.attendance === v ? '' : 'ghost'} small" data-att="${esc(a.id)}" data-v="${v}" data-trip="${esc(id)}" data-title="${esc(title)}">${ATT[v]}</button>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="4" class="muted">참가자가 없어요.</td></tr>'}</tbody></table></div>`;
+        <p class="muted">신청 ${sm.applied || 0} · 결제 완료 ${sm.paid || 0} · 취소 ${sm.cancelled || 0} · 비상 연락처 미등록 ${sm.no_emergency || 0}명<br>나이대(동의한 분만): ${esc(dist(sm.age, AGE))} · 성별(동의한 분만): ${esc(dist(sm.gender, GEN))}</p>
+        <p class="muted">출석은 +3점, 노쇼는 −20점으로 신뢰 점수에 바로 반영돼요. 노쇼로 기록된 참가자에게는 알림이 가요. 취소는 환불·취소 규정대로 금액을 계산해 기록하고 회원에게 알려요(실제 환불은 결제사에서 처리한 뒤 "환불 완료"를 눌러 주세요).</p>
+        <div class="tw"><table><thead><tr><th>이름</th><th>이메일</th><th>나이대·성별</th><th>신청 상태</th><th>출석</th><th>취소·환불</th></tr></thead><tbody>${r.body.applicants.map((a) => `<tr><td>${esc(a.name)}${a.has_emergency ? '' : ' <span class="pill warn" title="비상 연락처 미등록">!</span>'}</td><td>${esc(a.email)}</td><td>${esc([AGE[a.age_band] || '', GEN[a.gender] || ''].filter(Boolean).join(' · ') || '-')}</td><td>${esc(stLabel[a.status] || a.status)}</td><td><div class="row">${['attended', 'no_show', 'pending'].map((v) => `<button class="btn ${a.attendance === v ? '' : 'ghost'} small" data-att="${esc(a.id)}" data-v="${v}" data-trip="${esc(id)}" data-title="${esc(title)}">${ATT[v]}</button>`).join('')}</div></td><td>${a.status === 'cancelled' ? `${a.cancelled_by === 'operator' ? '운영 취소' : '회원 취소'}${a.refund_amount ? ` · ${won(a.refund_amount)} ` : ' · 환불 없음'}${a.refund_status === 'pending' ? `<button class="btn small" data-refund-done="${esc(a.id)}" data-trip="${esc(id)}" data-title="${esc(title)}">환불 완료 처리</button>` : a.refund_status === 'done' ? '<span class="pill ok">환불 완료</span>' : ''}` : `<button class="btn ghost small" data-cancel-app="${esc(a.id)}" data-name="${esc(a.name)}" data-trip="${esc(id)}" data-title="${esc(title)}">취소 처리</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">참가자가 없어요.</td></tr>'}</tbody></table></div>`;
     }
+
+    /* ---- 긴급 도움 ---- */
+    async function loadEmergency() {
+      const r = await api('emergency.list', { status: $('em-status').value || undefined });
+      if (r.status !== 200) { $('em-list').innerHTML = `<p class="msg err">${esc(errText(r))}</p>`; return; }
+      const resolved = $('em-status').value === 'resolved';
+      const list = resolved ? r.body.alerts : r.body.alerts.filter((x) => x.status !== 'resolved');
+      if (!resolved) { $('em-count').hidden = !list.length; $('em-count').textContent = list.length; }
+      const ST = { open: '접수', handling: '처리 중', resolved: '처리 완료' };
+      $('em-list').innerHTML = list.map((x) => `<div class="card report"><div class="row" style="justify-content:space-between"><b>${esc(x.user.name || '(이름 없음)')} · ${esc(x.trip ? x.trip.title : '(모임 삭제됨)')}</b><span class="pill ${x.status === 'open' ? 'bad' : x.status === 'handling' ? 'warn' : 'ok'}">${ST[x.status]}</span></div>
+        <p>${x.message ? esc(x.message) : '<span class="muted">(내용 없음)</span>'}</p>
+        <p class="muted">${fmt(x.created_at)} · 이메일 ${esc(x.user.email || '-')}${x.trip && x.trip.location ? ` · 장소 ${esc(x.trip.location)}` : ''}</p>
+        <p>비상 연락처: <b>${x.user.emergency_phone ? `${esc(x.user.emergency_name)} ${esc(x.user.emergency_phone)}` : '미등록'}</b></p>
+        ${x.note ? `<p class="muted">처리 메모: ${esc(x.note)}</p>` : ''}
+        ${x.status !== 'resolved' ? `<div class="row">${x.status === 'open' ? `<button class="btn ghost small" data-em="handling" data-id="${esc(x.id)}">처리 시작</button>` : ''}<button class="btn small" data-em="resolved" data-id="${esc(x.id)}">처리 완료</button></div>` : ''}</div>`).join('') || `<p class="muted">${resolved ? '처리 완료된 요청이 없어요.' : '진행 중인 긴급 요청이 없어요.'}</p>`;
+    }
+    $('em-list').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-em]'); if (!b) return;
+      const a = await ask({ title: b.dataset.em === 'resolved' ? '긴급 요청 처리 완료' : '처리 시작', desc: '처리 메모는 회원에게 보이지 않고 작업 로그에 남아요.', placeholder: '처리 메모' });
+      if (!a) return;
+      const r = await api('emergency.update', { id: b.dataset.id, status: b.dataset.em, note: a.text });
+      if (r.status !== 200) { alert(errText(r)); return; }
+      loadEmergency();
+    });
+    $('em-status').addEventListener('change', loadEmergency);
 
     /* ---- 신고 센터 ---- */
     async function loadReports() {
@@ -501,7 +540,7 @@
     });
 
     /* ---- 탭·시작 ---- */
-    const LOADERS = { dash: loadDash, users: loadUsers, trips: loadTrips, gamify: loadGamify, reports: loadReports, logs: loadLogs };
+    const LOADERS = { dash: loadDash, users: loadUsers, trips: loadTrips, gamify: loadGamify, reports: loadReports, emergency: loadEmergency, logs: loadLogs };
     function openTab(name) {
       document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
       for (const k of Object.keys(LOADERS)) $('p-' + k).hidden = k !== name;
@@ -524,6 +563,7 @@
       document.querySelector('[data-tab=trips]').hidden = !me.permissions.includes('trips.list');
       document.querySelector('[data-tab=gamify]').hidden = !me.permissions.includes('gamify.get');
       openTab(me.permissions.includes('stats') ? 'dash' : 'users');
+      if (me.permissions.includes('emergency.list')) api('emergency.list', {}).then((x) => { if (x.status === 200) { const n = x.body.alerts.filter((a) => a.status !== 'resolved').length; if (n) { $('em-count').hidden = false; $('em-count').textContent = n; } } });
       if (me.permissions.includes('reports.list')) api('reports.list', { status: 'pending' }).then((x) => { if (x.status === 200 && x.body.reports.length) { $('rp-count').hidden = false; $('rp-count').textContent = x.body.reports.length; } });
     }
 
@@ -571,6 +611,16 @@
       const phRm = t.closest('[data-photo-rm]');
       if (phRm) { const r = await api('trips.photo.remove', { id: phRm.dataset.photoRm, url: phRm.dataset.url }); flash($('t-msg'), r.status === 200 ? '사진을 지웠어요.' : errText(r), r.status === 200 ? 'ok' : 'err'); if (r.status === 200) { await loadTrips(); showTranslate(phRm.dataset.photoRm); } return; }
       const ppl = t.closest('[data-trip-people]'); if (ppl) return showApplicants(ppl.dataset.tripPeople, ppl.dataset.title);
+      const cx = t.closest('[data-cancel-app]');
+      if (cx) {
+        const a = await ask({ title: `${cx.dataset.name}님 신청 취소`, desc: '회원 요청 취소는 환불·취소 규정(시작일까지 남은 기간)대로 환불액을 계산하고, 운영 취소는 전액 환불해요. 취소 사유는 작업 로그에 남아요.', placeholder: '취소 사유', sanctions: [['member', '회원 요청 취소 (규정 환불)'], ['operator', '운영 취소 (전액 환불)']] });
+        if (!a) return;
+        const r = await api('trips.cancel', { application_id: cx.dataset.cancelApp, by: a.sanction, reason: a.text });
+        if (r.status !== 200) alert(errText(r)); else alert(`취소했어요. 결제 ${Number(r.body.paid).toLocaleString()}원 · 환불 ${r.body.rate}% → ${Number(r.body.refund).toLocaleString()}원 (시작 ${r.body.days_before}일 전)`);
+        showApplicants(cx.dataset.trip, cx.dataset.title); return loadTrips();
+      }
+      const rd = t.closest('[data-refund-done]');
+      if (rd) { const r = await api('trips.refund.done', { application_id: rd.dataset.refundDone }); if (r.status !== 200) alert(errText(r)); return showApplicants(rd.dataset.trip, rd.dataset.title); }
       const att = t.closest('[data-att]');
       if (att) { const r = await api('trips.attendance', { application_id: att.dataset.att, attendance: att.dataset.v }); if (r.status !== 200) alert(errText(r)); showApplicants(att.dataset.trip, att.dataset.title); return loadTrips(); }
       const gr = t.closest('[data-grant]');
