@@ -236,11 +236,11 @@ footer { padding: 24px 0; text-align: center; font-size: .85rem; opacity: .8; }
 }
 
 /* 팀 소개 · 빈 상태 · FAQ */
-.team-grid { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
-.member { background: #fff; border-radius: 20px; padding: 18px 8px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.team-grid { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.member { background: #fff; border-radius: 20px; padding: 18px 16px; display: grid; justify-items: center; gap: 4px; text-align: center; }
 .member img { width: 76px; height: 76px; margin-bottom: 8px; }
 .member strong { font-family: "Jua", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--secondary); }
-.member span { font-size: .9rem; opacity: .75; }
+.member span { font-size: .9rem; opacity: .75; overflow-wrap: anywhere; }
 .empty { background: #fff; border-radius: 24px; padding: 28px 20px 32px; margin-top: 20px; display: grid; justify-items: center; gap: 6px; text-align: center; }
 .empty img { width: 200px; max-width: 70%; height: auto; }
 .empty h3 { font-size: 1.25rem; }
@@ -349,7 +349,7 @@ dialog .consent small { display: block; opacity: .75; margin-top: 2px; }
 /* 카드 안 패널의 작은 버튼은 가로를 꽉 채우지 않는다 */
 .trip-body .ai-panel .btn.small, .trip-body .re-row .btn.small { width: auto; margin-top: 0; }
 .re-main { flex-wrap: wrap; }
-.re-main strong { flex: 1 1 auto; word-break: keep-all; }
+.re-main strong { flex: 1 1 auto; overflow-wrap: anywhere; }
 .re-row { justify-items: start; } .re-row .re-main { justify-self: stretch; }
 
 /* 퀘스트(게이미피케이션) */

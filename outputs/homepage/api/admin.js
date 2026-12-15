@@ -15,6 +15,8 @@ const PERMS = {
   'users.setRole': ['super_admin'],
   'trips.list': ['super_admin', 'operator'], 'trips.update': ['super_admin', 'operator'], 'trips.translate': ['super_admin', 'operator'], 'trips.photo.add': ['super_admin', 'operator'], 'trips.photo.remove': ['super_admin', 'operator'],
   'trips.applicants': ['super_admin', 'operator'], 'trips.attendance': ['super_admin', 'operator'],
+  'trips.cancel': ['super_admin', 'operator'], 'trips.refund.done': ['super_admin', 'operator'],
+  'emergency.list': STAFF, 'emergency.update': STAFF,
   'reports.list': STAFF, 'reports.resolve': STAFF,
   'logs.list': ['super_admin'],
   'gamify.get': ['super_admin', 'operator'], 'gamify.xp.update': ['super_admin', 'operator'], 'gamify.coupon.save': ['super_admin', 'operator'],
@@ -45,6 +47,11 @@ const DETAIL_LIST = { includes_i18n: [20, 100], excludes_i18n: [20, 100] }; // {
 const cleanText = (v, max) => { const o = {}; if (v && typeof v === 'object') for (const l of LANGS) { const t = clip(v[l], max); if (t) o[l] = t; } return o; };
 const cleanList = (v, [n, max]) => { const o = {}; if (v && typeof v === 'object') for (const l of LANGS) { const a = (Array.isArray(v[l]) ? v[l] : []).map((x) => clip(x, max)).filter(Boolean).slice(0, n); if (a.length) o[l] = a; } return o; };
 const cleanItinerary = (v) => { const o = {}; if (v && typeof v === 'object') for (const l of LANGS) { const a = (Array.isArray(v[l]) ? v[l] : []).map((x) => ({ title: clip(x && x.title, 100), desc: clip(x && x.desc, 400) })).filter((x) => x.title).slice(0, 20); if (a.length) o[l] = a; } return o; };
+
+// 환불·취소 규정(refund.html)과 같은 기준: 여행 시작일까지 남은 날수 → 환불 비율(%)
+const refundRate = (daysBefore) => (daysBefore >= 30 ? 100 : daysBefore >= 20 ? 90 : daysBefore >= 10 ? 85 : daysBefore >= 8 ? 80 : daysBefore >= 1 ? 70 : 0);
+const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const daysUntil = (startDate) => Math.round((Date.parse(startDate + 'T00:00:00Z') - Date.parse(kstToday() + 'T00:00:00Z')) / 86400000);
 const PHOTO_MAX = 8;
 const ART_KEYS = ['tokyo', 'danang', 'chiangmai', 'paris', 'alps', 'santorini', 'newyork', 'hawaii', 'rockies']; // art/dest/<키>-1~3.svg (art_dest.py가 만든다)
 const day = (d) => new Date(d).toISOString().slice(0, 10);
@@ -98,7 +105,7 @@ async function handler(req, res) {
 
     case 'stats': {
       const since30 = encodeURIComponent(daysAgo(29).toISOString());
-      const [members, newMembers, trips, tripsPublic, apps, profiles30, active30, apps30, appRows, tripRows] = await Promise.all([
+      const [members, newMembers, trips, tripsPublic, apps, profiles30, active30, apps30, appRows, tripRows, sosOpen, refundPending] = await Promise.all([
         store.count('profiles?select=id'),
         store.count(`profiles?select=id&created_at=gte.${encodeURIComponent(daysAgo(7).toISOString())}`),
         store.count('trips?select=id'),
@@ -108,7 +115,9 @@ async function handler(req, res) {
         rows(`daily_active?select=day,user_id&day=gte.${day(daysAgo(29))}&limit=20000`),
         rows(`trip_applications?select=created_at&created_at=gte.${since30}&limit=10000`),
         rows('trip_applications?select=user_id,trip_id&status=neq.cancelled&limit=20000'),
-        rows('trips?select=status,hidden,approval_status&limit=5000')
+        rows('trips?select=status,hidden,approval_status&limit=5000'),
+        store.count('emergency_alerts?select=id&status=neq.resolved'),
+        store.count('trip_applications?select=id&refund_status=eq.pending')
       ]);
       // DAU: 하루에 활동한 서로 다른 회원 수
       const dauMap = {};
@@ -125,6 +134,7 @@ async function handler(req, res) {
         rejoin: { participants: joined, rejoined, rate: joined ? Math.round((rejoined / joined) * 1000) / 10 : 0 },
         series: { signups: series(profiles30, 'created_at', 30), dau, applications: series(apps30, 'created_at', 30) },
         trips_by_status: byStatus,
+        ops: { sos_open: sosOpen, refund_pending: refundPending },
         dau_note: '활동 기록은 기능 도입 이후부터 쌓여요.'
       });
     }
@@ -306,9 +316,78 @@ async function handler(req, res) {
 
     case 'trips.applicants': {
       if (!needId(body.id)) return json(res, 400, { error: 'invalid_input' });
-      const apps = await rows(`trip_applications?select=id,user_id,name,status,attendance,created_at&trip_id=eq.${body.id}&order=created_at.asc&limit=200`);
+      const apps = await rows(`trip_applications?select=id,user_id,name,status,attendance,created_at,cancelled_at,cancel_reason,cancelled_by,refund_amount,refund_status&trip_id=eq.${body.id}&order=created_at.asc&limit=200`);
       const emails = await authUsers();
-      return json(res, 200, { applicants: apps.map((a) => ({ id: a.id, user_id: a.user_id, name: a.name, email: (emails.get(a.user_id) || {}).email || '', status: a.status, attendance: a.attendance })) });
+      // 나이대·성별은 본인이 동의한 경우에만 쓴다(없으면 비워 둔다)
+      const ids = apps.map((a) => a.user_id).filter(Boolean);
+      const demo = ids.length ? await rows(`profiles?select=id,age_band,gender,demographic_consent,emergency_phone&id=in.(${ids.join(',')})&limit=200`) : [];
+      const dm = new Map(demo.map((d) => [d.id, d]));
+      const ageC = {}, genC = {};
+      const applicants = apps.map((a) => {
+        const d = dm.get(a.user_id) || {};
+        const ok = d.demographic_consent && a.status !== 'cancelled';
+        if (ok && d.age_band) ageC[d.age_band] = (ageC[d.age_band] || 0) + 1;
+        if (ok && d.gender) genC[d.gender] = (genC[d.gender] || 0) + 1;
+        return { id: a.id, user_id: a.user_id, name: a.name, email: (emails.get(a.user_id) || {}).email || '', status: a.status, attendance: a.attendance,
+          age_band: d.demographic_consent ? d.age_band || '' : '', gender: d.demographic_consent ? d.gender || '' : '', has_emergency: !!d.emergency_phone,
+          cancelled_at: a.cancelled_at, cancel_reason: a.cancel_reason, cancelled_by: a.cancelled_by, refund_amount: a.refund_amount, refund_status: a.refund_status };
+      });
+      const count = (st) => apps.filter((a) => a.status === st).length;
+      return json(res, 200, { applicants, summary: { applied: count('applied'), paid: count('paid'), cancelled: count('cancelled'), no_emergency: applicants.filter((a) => a.status !== 'cancelled' && !a.has_emergency).length, age: ageC, gender: genC } });
+    }
+
+    // 취소 처리: 환불 금액을 규정대로 계산해 기록하고(운영 취소는 전액), 회원에게 알린다. 실제 환불은 결제사 연동 전이라 "환불 대기"로 남기고 운영이 처리 후 완료 표시한다.
+    case 'trips.cancel': {
+      if (!needId(body.application_id)) return json(res, 400, { error: 'invalid_input' });
+      const by = body.by === 'operator' ? 'operator' : 'member';
+      const reason = clip(body.reason, 300);
+      const a = await one(`trip_applications?select=id,user_id,trip_id,status,trips(title,start_date)&id=eq.${body.application_id}`);
+      if (!a) return json(res, 404, { error: 'no_such_application' });
+      if (a.status === 'cancelled') return json(res, 409, { error: 'already_cancelled' });
+      const pays = await rows(`payments?select=id,amount,status,coupon_id&application_id=eq.${a.id}&status=eq.paid`);
+      const paid = pays.reduce((n, x) => n + x.amount, 0);
+      const days = a.trips && a.trips.start_date ? daysUntil(a.trips.start_date) : 0;
+      const rate = by === 'operator' ? 100 : refundRate(days);
+      const refund = Math.floor((paid * rate) / 100);
+      const upd = await store.update(`trip_applications?id=eq.${a.id}&status=neq.cancelled`, {
+        status: 'cancelled', cancelled_at: new Date().toISOString(), cancel_reason: reason, cancelled_by: by, refund_amount: refund, refund_status: refund > 0 ? 'pending' : 'none'
+      });
+      if (!upd.ok || !(upd.data && upd.data.length)) return json(res, upd.ok ? 409 : 502, { error: upd.ok ? 'already_cancelled' : 'save_failed' });
+      // 전액 환불이면 쓴 쿠폰을 되돌린다(유효기간이 남은 경우만)
+      if (rate === 100) for (const x of pays) if (x.coupon_id) await store.update(`user_coupons?id=eq.${x.coupon_id}&status=eq.used&expires_at=gt.${encodeURIComponent(new Date().toISOString())}`, { status: 'active', used_at: null, used_ref: null });
+      await store.insert('notifications', { user_id: a.user_id, kind: 'trip_cancelled', data: { title: (a.trips || {}).title || '', refund: refund, by } });
+      await log('application.cancel', 'application', a.id, { by, rate, paid, refund, days_before: days, reason });
+      return json(res, 200, { ok: true, paid, rate, refund, days_before: days });
+    }
+
+    case 'trips.refund.done': {
+      if (!needId(body.application_id)) return json(res, 400, { error: 'invalid_input' });
+      const upd = await store.update(`trip_applications?id=eq.${body.application_id}&refund_status=eq.pending`, { refund_status: 'done' });
+      if (!upd.ok || !(upd.data && upd.data.length)) return json(res, upd.ok ? 404 : 502, { error: upd.ok ? 'no_pending_refund' : 'save_failed' });
+      await log('refund.done', 'application', body.application_id, { refund_amount: upd.data[0].refund_amount });
+      return json(res, 200, { ok: true });
+    }
+
+    // 긴급 도움 요청: 비상 연락처는 운영진에게만 보이고, 열람할 때마다 로그를 남긴다
+    case 'emergency.list': {
+      const st = ['open', 'handling', 'resolved'].includes(body.status) ? body.status : '';
+      const list = await rows(`emergency_alerts?select=*,trips(title,location,start_date,end_date)&${st ? `status=eq.${st}&` : ''}order=created_at.desc&limit=100`);
+      const ids = [...new Set(list.map((x) => x.user_id))];
+      const profs = ids.length ? await rows(`profiles?select=id,name,emergency_name,emergency_phone&id=in.(${ids.join(',')})&limit=100`) : [];
+      const pm = new Map(profs.map((x) => [x.id, x]));
+      const emails = list.length ? await authUsers() : new Map();
+      if (list.length) await log('emergency.view', 'emergency', '', { count: list.length, status: st || 'all' });
+      return json(res, 200, { alerts: list.map((x) => { const pr = pm.get(x.user_id) || {}; return { id: x.id, status: x.status, message: x.message, note: x.note, created_at: x.created_at, handled_at: x.handled_at,
+        trip: x.trips ? { title: x.trips.title, location: x.trips.location, start_date: x.trips.start_date, end_date: x.trips.end_date } : null,
+        user: { id: x.user_id, name: pr.name || '', email: (emails.get(x.user_id) || {}).email || '', emergency_name: pr.emergency_name || '', emergency_phone: pr.emergency_phone || '' } }; }) });
+    }
+
+    case 'emergency.update': {
+      if (!needId(body.id) || !['open', 'handling', 'resolved'].includes(body.status)) return json(res, 400, { error: 'invalid_input' });
+      const upd = await store.update(`emergency_alerts?id=eq.${body.id}`, { status: body.status, note: clip(body.note, 500), handled_by: user.id, handled_at: new Date().toISOString() });
+      if (!upd.ok || !(upd.data && upd.data.length)) return json(res, upd.ok ? 404 : 502, { error: upd.ok ? 'no_such_alert' : 'save_failed' });
+      await log('emergency.update', 'emergency', body.id, { status: body.status });
+      return json(res, 200, { ok: true });
     }
 
     case 'trips.attendance': {
