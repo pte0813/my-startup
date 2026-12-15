@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>환불·취소 규정 | 함께닿</title>
+  <meta name="description" content="여행을 취소할 때 얼마를 돌려받는지, 운영이 취소하면 어떻게 되는지 알려 드려요.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:site_name" content="함께닿">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="환불·취소 규정 | 함께닿">
+  <meta property="og:description" content="여행을 취소할 때 얼마를 돌려받는지, 운영이 취소하면 어떻게 되는지 알려 드려요.">
+  <meta property="og:url" content="https://hamkkedat-homepage.vercel.app/refund.html">
+  <meta property="og:image" content="https://hamkkedat-homepage.vercel.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="환불·취소 규정 | 함께닿">
+  <meta name="twitter:description" content="여행을 취소할 때 얼마를 돌려받는지, 운영이 취소하면 어떻게 되는지 알려 드려요.">
+  <meta name="twitter:image" content="https://hamkkedat-homepage.vercel.app/og-image.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="refund">
+  <header>
+    <div class="mega-bg" aria-hidden="true"></div>
+    <div class="wrap bar">
+      <a class="logo" href="index.html" aria-label="함께닿"><span class="dots-mini" aria-hidden="true"><i></i><i></i></span><span class="logo-name">함께닿</span></a>
+      <nav id="menu" aria-label="주 메뉴" data-i18n-attr="aria-label:menu_label">
+        <ul>
+          <li class="group"><a class="top" href="index.html" data-i18n="g_about">함께닿이란?</a>
+            <ul class="sub">
+              <li><a href="index.html#intro" data-i18n="s_company">회사 소개</a></li>
+              <li><a href="index.html#service" data-i18n="s_service">서비스 소개</a></li>
+              <li><a href="index.html#team" data-i18n="s_team">팀 소개</a></li>
+            </ul></li>
+          <li class="group"><a class="top" href="trips.html" data-i18n="g_trips">여행 신청</a>
+            <ul class="sub">
+              <li><a href="trips.html#trip-open" data-i18n="s_open">진행 중인 여행</a></li>
+              <li><a href="trips.html#trip-soon" data-i18n="s_soon">오픈 예정 여행</a></li>
+              <li><a href="trips.html#trip-past" data-i18n="s_past">진행했던 여행</a></li>
+            </ul></li>
+          <li class="group"><a class="top" href="reviews.html" data-i18n="g_reviews">여행 후기</a>
+            <ul class="sub">
+              <li><a href="reviews.html" data-i18n="s_reviews">여행 후기 모음</a></li>
+            </ul></li>
+          <li class="group"><a class="top" href="community.html" data-i18n="g_community">커뮤니티</a>
+            <ul class="sub">
+              <li><a href="community.html#events" data-i18n="s_events">이벤트</a></li>
+              <li><a href="community.html#faq" data-i18n="s_faq">자주 묻는 질문</a></li>
+              <li><a href="community.html#suggest" data-i18n="s_suggest">상품 제안하기</a></li>
+            </ul></li>
+          <li class="group"><a class="top" href="quest.html" data-i18n="g_quest">퀘스트</a></li>
+          <li class="group"><a class="top" href="contact.html" data-i18n="g_contact">연락하기</a>
+            <ul class="sub">
+              <li><a href="contact.html#contact-form" data-i18n="s_contact">문의하기</a></li>
+              <li><a href="contact.html#jobs" data-i18n="s_jobs">채용공고</a></li>
+            </ul></li>
+          <li class="auth"><button type="button" class="navbtn" id="auth-nav" data-i18n="auth_login">로그인</button></li>
+        </ul>
+      </nav>
+      <div class="actions">
+        <div class="notif" id="notif-wrap" hidden>
+          <button type="button" class="notif-btn" id="notif-btn" aria-expanded="false" aria-controls="notif-panel" data-i18n-attr="aria-label:notif_btn" aria-label="알림 보기"><span aria-hidden="true">🔔</span><span class="notif-dot" id="notif-dot" hidden></span></button>
+          <div class="notif-panel" id="notif-panel" hidden role="region" aria-live="polite"></div>
+        </div>
+        <label class="lang"><span class="sr" data-i18n="lang_label">언어</span>
+          <select id="lang">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+            <option value="ja">日本語</option>
+            <option value="es">Español</option>
+          </select>
+          <span class="lang-ico" id="lang-ico" aria-hidden="true"></span>
+        </label>
+        <a class="btn" href="trips.html" data-i18n="hdr_trips">여행 보기</a>
+        <button class="burger" id="burger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menu"><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="page-head">
+      <div class="wrap">
+        <h1 data-i18n="refund_link">환불·취소 규정</h1>
+        <p class="lead" data-i18n="d_refund">여행을 취소할 때 얼마를 돌려받는지, 운영이 취소하면 어떻게 되는지 알려 드려요.</p>
+      </div>
+    </section>
+
+    <section id="policy">
+      <div class="wrap">
+        <div class="policy">
+          <p class="note" data-i18n="rf_note">시행일: 2026-12-15 · 서비스 준비 단계의 규정이에요. 정식 오픈 전 법률 검토에 따라 일부 바뀔 수 있고, 바뀌면 미리 알려 드려요.</p>
+          <h2 data-i18n="rf_h1">1. 기본 원칙</h2>
+          <ul><li data-i18n="rf_p1a">취소는 로그인 후 문의하기로 요청해 주세요. 요청이 접수된 날을 기준으로 환불 구간을 정해요.</li><li data-i18n="rf_p1b">환불은 결제한 수단으로 돌려드리고, 카드사·결제사에 따라 반영까지 영업일 기준 3~7일이 걸릴 수 있어요.</li><li data-i18n="rf_p1c">쿠폰을 쓴 결제는 실제 결제한 금액을 기준으로 환불해요. 사용한 쿠폰은 여행 시작 30일 전까지 전액 환불하는 경우에 한해 되돌려 드리고, 유효기간이 지난 쿠폰은 복구되지 않아요.</li></ul>
+          <h2 data-i18n="rf_h2">2. 회원이 취소할 때 (여행 시작일 기준)</h2>
+          <div class="table-wrap"><table class="policy-table compact">
+            <thead><tr><th data-i18n="rf_th1">취소 접수 시점</th><th data-i18n="rf_th2">환불</th></tr></thead>
+            <tbody><tr><td data-i18n="rf_r1">결제 후 24시간 이내 (여행 시작 30일 전까지)</td><td data-i18n="rf_v1">전액 환불</td></tr><tr><td data-i18n="rf_r2">여행 시작 30일 전까지</td><td data-i18n="rf_v2">전액 환불</td></tr><tr><td data-i18n="rf_r3">29일 ~ 20일 전</td><td data-i18n="rf_v3">결제 금액의 90%</td></tr><tr><td data-i18n="rf_r4">19일 ~ 10일 전</td><td data-i18n="rf_v4">결제 금액의 85%</td></tr><tr><td data-i18n="rf_r5">9일 ~ 8일 전</td><td data-i18n="rf_v5">결제 금액의 80%</td></tr><tr><td data-i18n="rf_r6">7일 ~ 1일 전</td><td data-i18n="rf_v6">결제 금액의 70%</td></tr><tr><td data-i18n="rf_r7">여행 당일 · 노쇼</td><td data-i18n="rf_v7">환불 없음</td></tr></tbody>
+          </table></div>
+          <p data-i18n="rf_p2">항공·숙소 등 취소할 수 없는 조건으로 이미 확정된 비용이 있으면 위 비율과 별개로 실제 발생한 비용이 먼저 공제될 수 있고, 이 경우 비용 내역을 안내해 드려요. 항공이 없는 상품은 상품 상세에 별도 기준을 적을 수 있어요.</p>
+          <h2 data-i18n="rf_h3">3. 함께닿(운영)이 취소할 때</h2>
+          <ul><li data-i18n="rf_p3a">최소 출발 인원이 모이지 않으면 여행 시작 7일 전까지 알리고 전액 환불해요.</li><li data-i18n="rf_p3b">천재지변·전쟁·감염병 등 불가항력이나 현지 안전 문제로 출발이 어려우면 전액 환불하거나 일정 변경을 고를 수 있게 해요.</li><li data-i18n="rf_p3c">운영 사정으로 일정·장소가 크게 바뀌어 원하지 않으면 전액 환불해요.</li><li data-i18n="rf_p3d">운영 취소는 알림과 이메일로 사유와 환불 일정을 안내해요.</li></ul>
+          <h2 data-i18n="rf_h4">4. 여행 중·후</h2>
+          <ul><li data-i18n="rf_p4a">개인 사정으로 중도 귀국하거나 불참하면 남은 일정 비용은 환불하지 않아요.</li><li data-i18n="rf_p4b">운영 측 사정으로 일정이 실제로 이행되지 않은 부분은 그만큼 환불하거나 보상해요. 귀국 후 14일 이내에 문의하기로 알려 주세요.</li><li data-i18n="rf_p4c">다른 참가자와의 갈등이나 안전·매너 규칙 위반으로 운영이 참가를 중단시키는 경우에는 환불하지 않을 수 있어요.</li></ul>
+          <h2 data-i18n="rf_h5">5. 변경·양도</h2>
+          <ul><li data-i18n="rf_p5a">같거나 낮은 금액의 다른 여행으로 변경은 여행 시작 14일 전까지 1회 무료예요.</li><li data-i18n="rf_p5b">다른 사람에게 양도는 본인 인증을 마친 회원에게만, 여행 시작 7일 전까지 가능해요.</li></ul>
+          <h2 data-i18n="rf_h6">6. 결제 오류</h2>
+          <p data-i18n="rf_p6">중복 결제나 결제 후 신청이 반영되지 않는 등 시스템 문제는 확인 즉시 전액 환불해요.</p>
+          <p><a class="btn" href="contact.html" data-i18n="rf_contact">환불·취소가 궁금하면 문의하기</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap"><p data-i18n="footer">© 함께닿 · 혼자 떠나도, 마음은 닿는다</p><p><a href="refund.html" data-i18n="refund_link">환불·취소 규정</a> · <a href="privacy.html" data-i18n="privacy_link">개인정보 처리방침</a></p></div></footer>
+
+  <button id="to-top" type="button" aria-label="맨 위로" data-i18n-attr="aria-label:to_top">↑</button>
+
+  <dialog id="auth-dialog" aria-labelledby="auth-title">
+    <div class="dlg-head"><h2 id="auth-title" data-i18n="auth_login">로그인</h2><button class="x" type="button" data-close data-i18n-attr="aria-label:auth_close" aria-label="닫기">×</button></div>
+    <div class="tabs" id="auth-tabs" role="tablist">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" data-i18n="auth_login">로그인</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="false" data-i18n="auth_signup">회원가입</button>
+    </div>
+    <form id="auth-form" novalidate>
+      <label id="name-row" hidden><span data-i18n="auth_name">이름</span><input type="text" name="name" autocomplete="name" maxlength="100"></label>
+      <label><span data-i18n="auth_email">이메일</span><input type="email" name="email" autocomplete="email" maxlength="254"></label>
+      <label id="pw-row"><span data-i18n="auth_password">비밀번호</span><input type="password" name="password" autocomplete="current-password" maxlength="72"><small id="pw-hint" data-i18n="auth_pw_hint" hidden>8자 이상</small></label>
+      <label class="consent" id="consent-row" hidden><input type="checkbox" name="consent"><span><span data-i18n="signup_consent">개인정보 수집·이용에 동의하고 만 14세 이상입니다. (필수)</span> <a href="privacy.html" target="_blank" rel="noopener" data-i18n="privacy_link">개인정보 처리방침</a><small data-i18n="signup_consent_d">수집 항목: 이메일, 비밀번호, 이름 · 목적: 회원 식별과 서비스 제공 · 보유: 탈퇴 시까지 (결제 기록은 법령에 따라 5년)</small></span></label>
+      <button class="btn block" id="auth-submit" type="submit" data-i18n="auth_login">로그인</button>
+      <p class="dmsg" id="auth-msg" role="status" aria-live="polite"></p>
+      <p class="reset-links"><button class="link-btn" type="button" id="forgot-link" data-i18n="auth_forgot">비밀번호를 잊으셨나요?</button><button class="link-btn" type="button" id="back-login" data-i18n="auth_back_login" hidden>로그인으로 돌아가기</button></p>
+      <p class="note" id="find-id-note" data-i18n="auth_find_id_note" hidden>아이디는 가입할 때 쓴 이메일이에요. 가입한 이메일이 기억나지 않으면 문의하기로 알려 주세요.</p>
+    </form>
+  </dialog>
+  <dialog id="report-dialog" aria-labelledby="report-title">
+    <div class="dlg-head"><h2 id="report-title" data-i18n="report_title">신고하기</h2><button class="x" type="button" data-close data-i18n-attr="aria-label:auth_close" aria-label="닫기">×</button></div>
+    <form id="report-form" novalidate>
+      <p class="note" id="report-target"></p>
+      <label><span data-i18n="report_reason">신고 사유</span>
+        <select name="reason">
+          <option value="spam" data-i18n="reason_spam">스팸·광고</option>
+          <option value="abuse" data-i18n="reason_abuse">욕설·괴롭힘</option>
+          <option value="inappropriate" data-i18n="reason_inappropriate">부적절한 내용</option>
+          <option value="noshow" data-i18n="reason_noshow">노쇼</option>
+          <option value="other" data-i18n="reason_other">기타</option>
+        </select></label>
+      <label><span data-i18n="report_detail">자세한 내용 (선택)</span><textarea name="detail" rows="4" maxlength="1000"></textarea></label>
+      <button class="btn block" id="report-submit" type="submit" data-i18n="report_submit">신고 보내기</button>
+      <p class="dmsg" id="report-msg" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <script src="config.js"></script>
+  <script src="monitor.js"></script>
+  <script src="ai-options.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="i18n.js"></script>
+  <script src="common.js"></script>
+  <script src="pay.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
