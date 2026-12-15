@@ -16,6 +16,7 @@ PAGES = {  # 파일명: 메뉴에서 강조할 그룹
     "quest": "quest",
     "contact": "contact",
     "privacy": "",
+    "refund": "",
     "reset": "",
 }
 
